@@ -18,6 +18,7 @@ import pickle
 from tqdm import tqdm
 import multiprocessing as mp 
 from utils import random_walk, rw_task, ego_task
+import glob
 
 class LargeGraphDataset(Dataset):
     def __init__(self, cfg, dataset_type="custom"):
@@ -167,6 +168,31 @@ class LargeGraphDataset(Dataset):
                                n_nodes=self.subgraph_size*torch.ones(1, dtype=torch.long), y = y)  for i in range(n_samples)]
 
             self.data = Train_data
+
+    def __init__(self, cfg, dataset_type="custom"):
+        self.cfg = cfg
+        self.data_file = self.cfg.dataset.name
+        self.per_node_samples_rw = self.cfg.dataset.per_node_samples_rw
+        self.per_node_samples_unif = self.cfg.dataset.per_node_samples_unif
+        self.per_node_samples_ego = self.cfg.dataset.per_node_samples_ego
+        self.subgraph_size = self.cfg.dataset.subgraph_size
+        self.ego_sample_radius = self.cfg.dataset.ego_sample_radius
+
+        if dataset_type == "custom":
+            y = torch.zeros([1, 0]).float()
+            self.data = []
+            for path in glob.glob('/root/workspace/dgl_graphs/*.pt'):
+                graphData = torch.load(path)
+                nodeHots = graphData['nodeHots']
+                self.data.append(Data(
+                    x = nodeHots.float().to_sparse(),
+                    edge_index = graphData['edges'],
+                    edge_attr = torch.tensor([[0]*graphData['edges'].size()[1], [1]*graphData['edges'].size()[1]], dtype = torch.long).transpose(0, 1),
+                    y = y,
+                    n_nodes = nodeHots.shape[0]))
+
+        self.sample_size = len(self.data)
+        print(self.sample_size)
 
 
     def uniform_sample(self, per_node_samples=5000, subgraph_size=20):
